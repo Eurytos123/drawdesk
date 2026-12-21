@@ -73,5 +73,5 @@ document.addEventListener('click',e=>{
 
 function privacy(){
  showPage('info');bioBox.hidden=false;person=null
- bioBox.innerHTML='<div class=contact><a href="#/">Home</a><section class="box meet"><h2>Privacy</h2><p>Drawdesk displays public STA tennis records. Live searches send your query to STA. Saved player selections and display preferences stay in this browser.</p><p>Shared links can include player names, STA IDs and tournament selections. Check the link before sharing.</p><p>This edition has no account sign-in, message collection or visitor analytics. GitHub Pages hosts the files.</p></section></div>'
+ bioBox.innerHTML='<div class=contact><a href="#/">Home</a><section class="box meet"><h2>Privacy</h2><p>Drawdesk displays public STA tennis records. Live searches send your query to STA. Saved player selections and display preferences stay in this browser.</p><p>Shared links can include player names, STA IDs and tournament selections. Check the link before sharing.</p><p>GitHub Pages hosts the draws. The Let’s play and Feedback forms open separately and save your submission in a private log for the Drawdesk owner. Only include contact details you want to share with the owner. There is no account sign-in or visitor analytics in Drawdesk.</p></section></div>'
 }
