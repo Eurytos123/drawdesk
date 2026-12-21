@@ -14,12 +14,14 @@ function showPage(next){
  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('current',b.dataset.page===(next==='bio'?'mine':next)))
  for(let el of [chip,note,$('clearFilter'),$('seeProfile')])el.hidden=next!=='events'||!activePlayer
  $('lookupBar').hidden=false
+ refresh.hidden=next==='info';$('lookupBar').hidden=next==='info';document.querySelector('.sharing').hidden=next==='info'
  finder.placeholder='Enter a player’s name';finder.value=''
  if(next!=="events"){
   version++;refresh.disabled=false;sync.textContent=''
   let link=document.querySelector('header a');link.href='https://www-new.singtennis.org.sg/tournaments/?type=All';link.textContent='STA calendar'
  }
  window.scrollTo(0,0)
+
 }
 function resetFilter(){
  filterSeq++;activePlayer=null;autoFocusPlayer=false;dismiss();finder.value='';chip.textContent=note.textContent='';selected='';matches=false
@@ -35,25 +37,25 @@ function browse(i,k){
  displayTournament(true);choices(i??preferred?.tournamentId);switchTour(k)
 }
 function home(){
- const ordered=[...catalog.values()].sort((a,b)=>dateKey(a.startDate).localeCompare(dateKey(b.startDate)))
+ const ordered=[...catalog.values()].filter(t=>!t.yearOnly&&!t.estimated).sort((a,b)=>dateKey(a.startDate).localeCompare(dateKey(b.startDate)))
  const ongoing=ordered.filter(isLive),open=ordered.filter(t=>isOpen(t)&&!isLive(t)),up=ordered.filter(t=>upNext(t)&&!isOpen(t)&&!isLive(t)),past=ordered.filter(t=>!upNext(t)).reverse()
  let focus=ongoing[0]||open[0]||up[0]||past[0]
- const card=t=>'<button class="fixture" data-tour="'+t.tournamentId+'"><span class=dateTile>'+shortDate(t.startDate).split(' ').join('<br>')+'</span><span><small>'+esc(category(t))+' · '+t.startDate.slice(-4)+'</small><b>'+esc(t.tournamentName)+'</b><small>'+esc(t.venue||'Venue pending')+'</small></span><span>›</span></button>'
+ const card=t=>'<button class="fixture '+(drawState(t)==='Draw available'?'':'pending')+'" data-tour="'+t.tournamentId+'"><span class=dateTile>'+shortDate(t.startDate).split(' ').join('<br>')+'</span><span><small>'+'<em class="'+category(t)+'">'+esc(category(t))+'</em>'+' · '+t.startDate.slice(-4)+'</small><b>'+esc(t.tournamentName)+'</b><small>'+esc(t.venue||'Venue pending')+' · '+drawState(t)+'</small></span></button>'
  const block=(title,items)=>'<section class="box schedule"><h2>'+title+'</h2>'+(items.length?items.map(card).join(''):'<p>No tournaments listed right now.</p>')+'</section>'
- homeBox.innerHTML='<section class="hero">'+document.querySelector('.banner .court').outerHTML.replaceAll('fade','homeFade').replaceAll('ball','homeBall').replaceAll('blur','homeBlur')+'<div><span class=tag>'+(isLive(focus)?'ONGOING':isOpen(focus)?'REGISTRATION OPEN':upNext(focus)?'UP NEXT':'RECENT RESULT')+'</span><h1>'+esc(focus.tournamentName)+'</h1><p>'+shortDate(focus.startDate)+' – '+shortDate(focus.endDate)+' '+focus.endDate.slice(-4)+' · '+esc(focus.venue||'Venue pending')+'</p>'+(isOpen(focus)?'<p>Entry deadline '+shortDate(focus.deadline)+'</p>':'')+'<button data-tour="'+focus.tournamentId+'">View tournament →</button></div></section><div id=personal></div><div class=homeGrid><div>'+block('Ongoing',ongoing)+block('Registration open',open)+'</div><div>'+block('Upcoming',up.slice(0,4))+block('Recent results',past.slice(0,4))+'</div></div>'
+ homeBox.innerHTML='<section class="hero">'+document.querySelector('.banner .court').outerHTML.replaceAll('fade','homeFade').replaceAll('ball','homeBall').replaceAll('blur','homeBlur')+'<div><span class=tag>'+(isLive(focus)?'ONGOING':isOpen(focus)?'REGISTRATION OPEN':upNext(focus)?'UP NEXT':'RECENT RESULT')+'</span><h1>'+esc(focus.tournamentName)+'</h1><p>'+shortDate(focus.startDate)+' – '+shortDate(focus.endDate)+' '+focus.endDate.slice(-4)+' · '+esc(focus.venue||'Venue pending')+'</p>'+(isOpen(focus)?'<p>Entry deadline '+shortDate(focus.deadline)+'</p>':'')+'<button data-tour="'+focus.tournamentId+'">View tournament</button></div></section><div id=personal></div><div class=homeGrid><div>'+(ongoing.length?block('Ongoing',ongoing):'')+block('Registration open',open)+block('Recent results',past.slice(0,4))+'</div><div>'+block('Upcoming',up.slice(0,4))+'</div></div>'
  if(myself){
  let target=$('personal')
  target.innerHTML='<p>Checking entries for '+esc(myself.displayName)+'…</p>'
  registrations(myself).then(r=>{
  target.innerHTML='<h3>My upcoming matches</h3>' + ([...r.entries].map(([i,v])=>'<button class=fixture data-personal="'+i+'">'+esc(catalog.get(i).tournamentName)+' · '+esc(v.schedule||v.status)+' →</button>').join('')||'<p>No upcoming matches found in published lists.</p>')+(r.partial?'<small>Some lists could not be checked.</small>':'')
  })
- }else $('personal').innerHTML='<button data-page=mine>Set my profile to see upcoming matches →</button>'
+ }else $('personal').innerHTML='<button data-page=mine>Set my profile to see upcoming matches</button>'
 }
 async function searchNames(q){
  let keys=[q]
  if(/\bdarr?yl\b/i.test(q))keys.push(q.replace(/\bdarr?yl\b/i,/\bdarryl\b/i.test(q)?'Daryl':'Darryl'))
  const data=await Promise.allSettled(keys.map(searchKey=>playerData('FindPlayer',{searchKey})))
- if(data.every(x=>!x.value))throw Error()
+ if(data.every(x=>!x.value))return offlineNames(q)
  return [...new Map(data.flatMap(r=>r.value||[]).map(p=>[p.profileId,p])).values()]
 }
 async function checkEntries(t){
@@ -105,7 +107,7 @@ function roundView(){
  if(hot)box.scrollTop=hot.getBoundingClientRect().top-box.getBoundingClientRect().top-12
 }
 compact.onchange=()=>{if(page==='events'&&rounds().length&&!matches)render()}
-function personLink(n){return '<button class=personLink data-person="'+esc(n)+'">'+esc(n)+'</button>'}
+function personLink(n){if(n==='Unnamed player')return esc(n);return '<button class=personLink data-person="'+esc(n)+'">'+esc(n)+'</button>'}
 function nameLinks(n){return n.split(' / ').map(personLink).join(' / ')}
 function saveMine(p){
  try{
@@ -164,14 +166,16 @@ async function loadSingles(p){
  const now=Date.now(),rows=new Map()
  let partial=false
  try{
+ if(p.local)throw Error()
  for(let pageNumber=1;;pageNumber++){
- let data=await playerData('GetPlayerTournamentMatchesList',{...paramsFor(p),eventType:'Single',fromDate:'1999-12-31T16:00:00.000Z',toDate:new Date(now).toISOString(),pageNumber,pageSize:100})
+ let data=await playerData('GetPlayerTournamentMatchesList',{...paramsFor(p),eventType:'Single',fromDate:'2024-12-31T16:00:00.000Z',toDate:new Date(now).toISOString(),pageNumber,pageSize:10})
  let before=rows.size
- for(let t of data)for(let r of parseSingles([t],p.displayName,now))rows.set(r.id,{...r,tid:+t.tournamentId})
- if(data.length<100&&data.reduce((n,t)=>n+t.matches.length,0)<100)break
- if(rows.size===before){partial=true;break}
+ for(let t of data.filter(discover))for(let r of parseSingles([t],p.displayName,now))rows.set(r.id,{...r,tid:+t.tournamentId})
+ if(data.length<10)break
+ if(pageNumber>=40||before&&rows.size===before&&data.every(t=>t.matches?.some(m=>rows.has(m.matchId)))){partial=true;break}
  }
  }catch{partial=true}
+ if(partial&&!rows.size)return localRows(p)
  return {partial,rows:[...rows.values()].sort((a,b)=>b.stamp-a.stamp||b.id-a.id)}
 }
 function singles(p){
@@ -212,19 +216,21 @@ async function openBio(p,push=true){
  profileData={d,h};paintBio()
 }
 function paintBio(){
- const {d,h}=profileData,p=person,rs=h.rows.filter(r=>!playedOnly||!r.admin),played=h.rows.filter(r=>!r.admin),recent=rs.slice(0,10),groups=groupResults(rs)
+
+ const {d,h}=profileData,p=person,rs=h.rows.filter(r=>!playedOnly||!r.admin),played=h.rows.filter(r=>!r.admin),recent=rs.slice(0,historyLimit||undefined),groups=groupResults(recent)
  const best=groupResults(h.rows).filter(g=>g.some(r=>!r.admin)).sort((a,b)=>finish(b)[0]-finish(a)[0])[0]
  const metric=(label,val)=>'<div><small>'+label+'</small><b>'+esc(val)+'</b></div>'
  const wtn=v=>+v>0?(Math.trunc((Number(v)+1e-8)*10)/10).toFixed(1):'—'
- let html=backButton()+'<section class="box history"><div class="row"><div><h2>'+esc(p.displayName)+'</h2><small>STA '+esc(p.profileId)+' · '+esc(d?.rankingUpdate?.split(',')[0]||'Update unavailable')+'</small></div><button id=setMine>'+(myself?.profileId===p.profileId?'Change my profile':'Set as my profile')+'</button></div><div class=metrics>'+metric('Singles points',pointsText(d?.singlePoints))+metric('Singles rank',d?.singleRanking?'#'+d.singleRanking:'—')+metric('Singles WTN',wtn(d?.wtnSinglePoints))+metric('Doubles WTN',wtn(d?.wtnDoublePoints))+'</div><div class="tabs profileTabs">'+['Overview','Tournaments','Head-to-head'].map((n,i)=>'<button data-tab="'+i+'" class="'+(i===profileTab?'on':'')+'">'+n+'</button>').join('')+'</div>'
- if(h.partial)html+='<p>STA history is incomplete. Refresh to retry.</p>'
+ let html=backButton()+shareButton('profile')+'<section class="box history"><div class="row"><div><h2>'+esc(p.displayName)+'</h2><small>'+(p.profileId<0?'Draw archive':'STA '+esc(p.profileId))+' · '+esc(d?.rankingUpdate?.split(',')[0]||'Update unavailable')+'</small></div><button id=setMine>'+(myself?.profileId===p.profileId?'Change my profile':'Set as my profile')+'</button></div><div class=metrics>'+metric('Singles points',pointsText(d?.singlePoints))+metric('Singles rank',d?.singleRanking?'#'+d.singleRanking:'—')+metric('Singles WTN',wtn(d?.wtnSinglePoints))+metric('Doubles WTN',wtn(d?.wtnDoublePoints))+'</div><div class="tabs profileTabs">'+['Overview','Tournaments','Head-to-head','Tournament points'].map((n,i)=>'<button data-tab="'+i+'" class="'+(i===profileTab?'on':'')+'">'+n+'</button>').join('')+'</div>'
+ if(h.partial&&profileTab!==3)html+='<p>STA history is incomplete. Refresh to retry.</p>'
  if(profileTab===0){
- html+='<div class=summary><div><small>Career singles · played</small><strong class=smallnum>'+recordWL(played)+'</strong></div><div><small>Last '+recent.length+' · newest first</small><div class=recent>'+recent.map(r=>'<span class="badge '+(r.win?'':'loss')+'">'+(r.win?'W':'L')+'</span>').join('')+'</div></div></div>'
+ html+='<div class=summary><div><small>Recorded singles · played</small><strong class=smallnum>'+recordWL(played)+'</strong></div><div><small>Last '+Math.min(10,recent.length)+' · newest first</small><div class=recent>'+recent.slice(0,10).map(r=>'<span class="badge '+(r.win?'':'loss')+'">'+(r.win?'W':'L')+'</span>').join('')+'</div></div></div>'
  if(best&&finish(best)[0])html+='<div class=info>Best verified singles finish<br><b>'+finish(best)[1]+'</b> · '+esc(best[0].tournament)+'</div>'
  }
- if(profileTab!==2){
- html+='<div class=formline><h3>'+(profileTab?'Singles by tournament':'Last 10 singles matches')+'</h3><button id=playedToggle>'+(playedOnly?'Show all results':'Played only')+'</button></div><p>'+(playedOnly?'Excludes walkovers, defaults and no-shows.':'Includes walkovers, defaults and no-shows.')+'</p>'
- html+=profileTab?'<button id=filterBio>View draws and registrations →</button><p>Rounds are shown where verified against STA draws. Expand a tournament for match results.</p>'+(groups.map(g=>'<details><summary>'+esc(g[0].tournament)+'<small>'+esc(catalog.get(g[0].tid)?.events?.find(([k])=>k===divisionIndex[g[0].id])?.[1]||'Singles')+' · '+(finish(g)[0]?finish(g)[1]+' · ':'')+recordWL(g)+'</small></summary>'+resultsHtml(g)+'</details>').join('')||'<p>No tournaments found.</p>'):resultsHtml(recent)
+ if(profileTab===3)html+=pointsPanel(d)
+ else if(profileTab!==2){
+ html+=controls(recent,rs)
+ html+=profileTab?'<button id=filterBio>View draws and registrations</button><p>Rounds are shown where verified against STA draws. Expand a tournament for match results.</p>'+(groups.map((g,i)=>yearBreak(groups.map(a=>a[0]),i,recent)+'<details><summary>'+esc(g[0].tournament)+'<small>'+esc(catalog.get(g[0].tid)?.events?.find(([k])=>k===divisionIndex[g[0].id])?.[1]||'Singles')+' · '+(finish(g)[0]?finish(g)[1]+' · ':'')+recordWL(g)+'</small></summary>'+resultsHtml(g)+'</details>').join('')||'<p>No tournaments found.</p>'):recent.map((r,i)=>yearBreak(recent,i,recent)+resultsHtml([r])).join("")
  }else html+='<div id=duel><h3>Compare singles records</h3><p>Use the player search above to choose an opponent. Only played matches count.</p></div>'
  bioBox.innerHTML=html+'</section>'
  intent=profileTab===2?'compare':'filter'
@@ -243,7 +249,7 @@ async function compareWith(other){
 function navigate(dest){
  if(dest==='home')goHome()
  if(dest==='events')browse()
- if(dest==='search'){if(page==='bio')goHome();intent='filter';finder.placeholder='Enter a player’s name';finder.focus();finder.scrollIntoView({block:'center'})}
+ if(dest==='search'){if(page!=='events')goHome();intent='filter';finder.placeholder='Enter a player’s name';finder.focus();finder.scrollIntoView({block:'center'})}
  if(dest==='mine'){
  stack=[]
  if(!myself)return chooseMine()
@@ -280,5 +286,5 @@ refresh.onclick=async()=>{
  if(page==='home')return home()
  if(activePlayer)return selectPerson(activePlayer.p,tour)
  if(picker.disabled)return goHome()
- load()
+ if(!current().legacy)load()
 }

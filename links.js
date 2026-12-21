@@ -3,11 +3,12 @@ let opponentProfile=null,restoring=false,routeSeq=0
 function address(){
  const q=new URLSearchParams()
  let path='/'
+ if(page==='info')return location.hash
  if(page==='bio'&&person&&intent!=='save'){
   path='/player/'+person.profileId
   q.set('name',person.displayName)
-  if(profileTab)q.set('tab',profileTab===1?'tournaments':'compare')
-  if(playedOnly)q.set('played','1')
+  if(profileTab)q.set('tab',profileTab===1?'tournaments':profileTab===3?'points':'compare')
+  q.set('played',playedOnly?'1':'0');q.set('limit',historyLimit)
   if(profileTab===2&&opponentProfile){
    q.set('vs',opponentProfile.profileId)
    q.set('opponent',opponentProfile.displayName)
@@ -35,6 +36,7 @@ function remember(){
  if(location.hash!==url)history.pushState({drawdesk:true},'',url)
 }
 async function identify(name,id){
+ if(id<0){const local=offlineNames(name).find(x=>x.profileId===id);if(local)return local}
  if(!name||name.length>150||!Number.isSafeInteger(id)||id<1)throw Error()
  let people=await searchNames(name)
  if(!people.some(p=>+p.profileId===id))people=await searchNames(name.split(/\s+/).sort((a,b)=>b.length-a.length)[0])
@@ -49,15 +51,16 @@ async function restoreAddress(){
  const [,kind,key,division]=path.split('/')
  resetFilter();stack=[];opponentProfile=null
  try{
+ if(kind==='privacy'){privacy();return}
  if(!kind){goHome();return}
  showPage('bio');bioBox.innerHTML='<div class="box pad">Opening shared view…</div>'
  if(kind==='player'){
   const p=await identify(q.get('name'),+key)
   if(!valid())return
-  playedOnly=q.get('played')==='1'
+  playedOnly=q.get('played')!=='0';historyLimit=['0','10','20'].includes(q.get('limit'))?+q.get('limit'):10
   await openBio(p,false)
   if(!valid()||!profileData)return
-  profileTab=q.get('tab')==='compare'?2:q.get('tab')==='tournaments'?1:0
+  profileTab=q.get('tab')==='points'?3:q.get('tab')==='compare'?2:q.get('tab')==='tournaments'?1:0
   paintBio()
   if(profileTab===1)for(let i of (q.get('open')||'').split(',').filter(Boolean)){
    const item=bioBox.querySelectorAll('details')[+i]
@@ -71,6 +74,7 @@ async function restoreAddress(){
   const p=await identify(q.get('name'),+key)
   if(valid())await selectPerson(p)
  }else if(kind==='tournament'){
+  if(!catalog.has(+key)&&q.has('name')){const p=await identify(q.get('name'),+q.get('player'));await singles(p)}
   if(!catalog.has(+key))await calendar()
   if(!valid())return
   const t=catalog.get(+key)
@@ -118,7 +122,10 @@ $('copyUrl').onclick=async()=>{
 }
 $('shareUrl').onclick=async()=>{
  let url=sharedUrl()
+ if(!navigator.share){await $("copyUrl").onclick();const b=document.querySelector(".inlineShare");if(b){const old=b.textContent;b.textContent="Link copied";setTimeout(()=>b.textContent=old,1700)}return}
  if(navigator.share)try{await navigator.share({title:'Drawdesk',url});return}catch(e){if(e.name==='AbortError')return}
  window.open('https://wa.me/?text='+encodeURIComponent(url),'_blank','noopener,noreferrer')
 }
 restoreAddress();calendar()
+if(!compact.matches){for(const b of [$('copyUrl'),$('shareUrl')])$('nav').append(b)}
+compact.addEventListener('change',()=>{for(const b of [$('copyUrl'),$('shareUrl')])(compact.matches?document.querySelector('.sharing'):$('nav')).append(b)})

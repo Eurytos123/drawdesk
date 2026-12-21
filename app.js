@@ -5,7 +5,7 @@ for(let i of ['dates','place','refresh','exportBtn'])$(i).insertAdjacentHTML('af
 finder.before(document.createRange().createContextualFragment(icon('search')))
 query.before(document.createRange().createContextualFragment(icon('search')))
 const yearSel=$('season'),picker=$('tournament')
-const catalog=new Map(seasons.map(t=>[t.tournamentId,t]))
+const catalog=new Map(seasons.filter(relevant).map(t=>[t.tournamentId,t]))
 let tour=335,id=26,selected='',matches=false,version=0
 let cache={},entry={},status={},events={}
 const current=()=>catalog.get(tour),venue=()=>current().venue||'See STA listing'
@@ -15,13 +15,14 @@ const category=t=>t.tournamentLevelName.split(/[ /]/)[0]
 const dateKey=d=>d.split('/').reverse().join('-')
 function shortDate(d){let [day,m,y]=d.split('/');return +day+' '+'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[+m-1]}
 function choices(prefer){
- const all=[...catalog.values()].filter(t=>(!activePlayer||activePlayer.records.has(t.tournamentId))&&t.startDate.endsWith(yearSel.value)&&(!level.value||category(t)===level.value)).sort((a,b)=>dateKey(a.startDate).localeCompare(dateKey(b.startDate)))
- all.reverse()
+ const all=[...catalog.values()].filter(t=>(!activePlayer||activePlayer.records.has(t.tournamentId))&&t.startDate.endsWith(yearSel.value)&&(!level.value||category(t)===level.value)).sort((a,b)=>dateKey(b.startDate).localeCompare(dateKey(a.startDate))||b.tournamentId-a.tournamentId)
  if(activePlayer){
  note.textContent=all.length+' tournament'+(all.length===1?'':'s')+' · '+[...new Set(all.map(t=>playerStatus(t)))].map(k=>all.filter(t=>playerStatus(t)===k).length+' '+k.toLowerCase()).join(' · ')+(activePlayer.partial?' · Incomplete STA history. Refresh to retry.':'')
  }
  picker.replaceChildren()
- for(let t of all)picker.add(new Option((activePlayer?playerStatus(t)+' · ':'')+shortDate(t.startDate)+' · '+t.tournamentName,t.tournamentId))
+ for(let t of all)picker.add(new Option((activePlayer?playerStatus(t)+' · ':'')+(t.yearOnly?t.startDate.slice(-4):shortDate(t.startDate))+' · '+t.tournamentName,t.tournamentId))
+ for(const o of picker.options)markOption(o,catalog.get(+o.value))
+ $('coverage').textContent=''
  $('total').textContent='('+all.length+')'
  if(!all.length)picker.add(new Option('No matching tournaments',''))
  if(all.some(t=>t.tournamentId===prefer))picker.value=prefer
@@ -38,9 +39,10 @@ function options(prefer){
 }
 function banner(){
  let t=current()
- document.querySelector('.tag').textContent=category(t).toUpperCase()+' · '+t.startDate.slice(-4)
+ document.querySelector('.banner .tag').textContent=category(t).toUpperCase()+' · '+t.startDate.slice(-4)
  document.querySelector('.banner h1').textContent=t.tournamentName
- dates.innerHTML=icon('dates')+esc(shortDate(t.startDate)+' – '+shortDate(t.endDate)+' '+t.endDate.slice(-4))
+ dates.innerHTML=(t.estimated?"Match dates · ":"")+icon('dates')+esc(shortDate(t.startDate)+' – '+shortDate(t.endDate)+' '+t.endDate.slice(-4))
+ if(t.yearOnly)dates.textContent=t.startDate.slice(-4)+' · Exact dates unavailable'
  place.innerHTML=icon('place')+esc(venue())
  picker.title=t.tournamentName
  let link=document.querySelector('header a')
@@ -48,10 +50,10 @@ function banner(){
  link.textContent=t.slug?'STA website':'STA calendar'
 }
 function switchTour(prefer){
- if(!picker.value)return
+ if(!picker.value){displayTournament(false);remember();return}displayTournament(true)
  selected="";matches=false;mobileRound=0
  autoFocusPlayer=!!activePlayer
- tour=+picker.value
+ tour=+picker.value;picker.classList.toggle("muted",drawState(current())!=="Draw available")
  cache={};entry={};status={}
  if(tour===335)for(let k of order){cache[k]=archive[k].bracket;entry[k]=archive[k].players}
  if(tour===401)snapshot.forEach((r,i)=>entry[114+i]=r)
@@ -59,13 +61,14 @@ function switchTour(prefer){
  cache[k]=bracket
  entry[k]=[...new Set(bracket.flatMap(r=>r.games.flatMap(m=>m.sides.map(s=>s.name))).filter(Boolean))].map(p=>[p,null])
  }
+ if(current().legacy){options();banner();remember();version++;layout.hidden=true;document.querySelector('.divisionFilters').hidden=true;refresh.disabled=false;sync.textContent='';$('coverage').textContent='Verified in player history · Full draw unavailable. Search a player for individual results.';return}
  options(prefer??preferredEvent(current().events||[]));banner();remember();return load()
 }
 async function calendar(){
  try{
  let groups=await api('GetTournamentList',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({entryStatus:'All',progressStatus:'All',type:'All',tournamentName:'',tournamentFromDate:null,tournamentToDate:null,pageNumber:1,pageSize:999})})
  for(let t of groups.flatMap(g=>g.tournamentResps)){
- if(!/^(Open|Intermediate|Advanced)\b/.test(t.tournamentLevelName)||! /\/(2025|2026|2027)$/.test(t.startDate))continue
+ if(!relevant(t))continue
  catalog.set(t.tournamentId,{...catalog.get(t.tournamentId),...t})
  }
  if(page==='home')home();else if(page==='events'&&!picker.disabled){choices(tour);banner()}
@@ -81,7 +84,7 @@ async function load(){
  focusEntry()
  render()
  if(t.slug&&!t.venue){
- fetch('https://api.singtennis.org.sg/web-api/Tournament/GetTournamentInfoBySlug',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:t.slug})}).then(r=>r.json()).then(j=>{if(j.data?.venue&&n===version){current().venue=j.data.venue;banner();render()}}).catch(()=>{})
+ fetch('https://api.singtennis.org.sg/web-api/Tournament/GetTournamentInfoBySlug',{credentials:'omit',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug:t.slug})}).then(r=>r.json()).then(j=>{if(j.data?.venue&&n===version){current().venue=j.data.venue;banner();render()}}).catch(()=>{})
  }
  try{
  let divisions=await api('GetTournamentEventLinkedList?id='+tour)
@@ -100,6 +103,10 @@ async function load(){
  }catch{status[k]='Update failed · check STA'}
  if(!b.value?.length&&rounds().length)status[k]='Saved draw · check STA'
  if(!a.value&&!b.value)status[k]=rows().length?'Saved data · refresh failed':'STA unavailable · retry'
+ if(rounds().length)t.ready=true
+ if(b.value&&!rounds().length&&!t.ready)t.missing=true
+ if(picker.selectedOptions[0])markOption(picker.selectedOptions[0],t)
+ picker.classList.toggle('muted',drawState(t)!=='Draw available')
  sync.textContent=status[k];refresh.disabled=false
  focusEntry()
  render()
@@ -123,6 +130,7 @@ if(center&&list.querySelector('.active')){let b=list.querySelector('.active');li
 function games(){return rounds().flatMap(r=>r.games.map(m=>({...m,round:r.title,me:m.sides.find(s=>same(s.name)),opp:m.sides.find(s=>!same(s.name))})).filter(m=>m.me&&selected))}
 function result(m){let detail= m.me.score.map((x,i)=>{let y=m.opp.score[i]??'';return x.split('(')[0]+'–'+y.split('(')[0]+((x+y).match(/\(\d+\)/)?.[0]||'')}).join(' ');return [detail,m.me.note||m.opp.note].filter(Boolean).join(' · ')||'No score'}
 function render(){
+treeBtn.disabled=!rounds().length;
 roster(true)
 profile.hidden=!selected&&!activePlayer;layout.classList.toggle('noDraw',!rounds().length&&!selected);playerBtn.disabled=matchBtn.disabled=!selected
 let mine=games(),m=mine.find(x=>!x.sides.some(s=>s.win)&&x.opp.note!=='Bye')||mine.at(-1),v=rows().find(([p])=>same(p))?.[1],ready=rounds().length>0,initials=selected.split(' / ')[0].split(' ').filter((x,i,a)=>!i||i===a.length-1).map(x=>x[0]).join('')

@@ -6,7 +6,7 @@ const paramsFor=p=>({profileId:String(p.profileId),token:p.token})
 const pointsText=n=>n==null?'—':Number(n).toLocaleString('en-SG',{maximumFractionDigits:3})
 function rankings(p){
  let key=p.profileId
- if(!rankingCache.has(key))rankingCache.set(key,playerData('GetPlayerDetails',paramsFor(p)).catch(()=>{rankingCache.delete(key);return null}))
+ if(!rankingCache.has(key))rankingCache.set(key,(p.local?Promise.resolve(null):playerData('GetPlayerDetails',paramsFor(p))).catch(()=>{rankingCache.delete(key);return null}))
  return rankingCache.get(key)
 }
 function dismiss(){
@@ -32,7 +32,7 @@ function searchDirectory(){
  const buttons=people.map(p=>{
  let b=document.createElement('button')
  b.innerHTML='<span><b>'+esc(p.displayName)+'</b><small>STA '+esc(p.profileId)+' · '+esc(p.nationalityName||'')+'</small></span><strong>Checking points…</strong>'
- b.onclick=()=>{dismiss();finder.value='';if(intent==='compare')compareWith(p);else if(intent==='save')saveMine(p);else selectPerson(p)}
+ b.onclick=()=>{dismiss();finder.value='';if(intent==='compare')compareWith(p);else if(intent==='save')saveMine(p);else if(p.local||page!=='events')openBio(p);else selectPerson(p)}
  hits.append(b);return b
  })
  // Only fetch points for results that come into view.
@@ -64,16 +64,16 @@ function played(m){
 async function tournamentsFor(p,eventType){
  const out=new Map(),seen=new Set()
  for(let pageNumber=1;;pageNumber++){
- let page=await playerData('GetPlayerTournamentMatchesList',{...paramsFor(p),eventType,fromDate:'2024-12-31T16:00:00.000Z',toDate:new Date(Math.min(Date.now(),Date.parse('2027-12-31T15:59:59Z'))).toISOString(),pageNumber,pageSize:100})
+ let page=await playerData('GetPlayerTournamentMatchesList',{...paramsFor(p),eventType,fromDate:'2024-12-31T16:00:00.000Z',toDate:new Date(Math.min(Date.now(),Date.parse('2027-12-31T15:59:59Z'))).toISOString(),pageNumber,pageSize:10})
  let before=seen.size
- for(let t of page)for(let m of t.matches||[]){
+ for(let t of page.filter(discover))for(let m of t.matches||[]){
  seen.add(m.matchId)
  if(!played(m))continue
  let i=+t.tournamentId
  if(!out.has(i))out.set(i,[])
  out.get(i).push(m)
  }
- if(page.length<100&&page.reduce((n,t)=>n+(t.matches?.length||0),0)<100||seen.size===before)break
+ if(page.length<10||pageNumber>=40||seen.size===before&&before>0)break
  }
  return {eventType,out}
 }
