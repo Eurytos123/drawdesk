@@ -74,3 +74,9 @@ footer{gap:15px}footer span{width:100%}.history>.row{flex-wrap:wrap}
  .sharing{display:none}
  .inlineShare{margin-left:0}
 }
+.ce{float:right;border-radius:50%;display:grid;place-items:center;width:48px;height:48px;background:#092c5b;color:#d6fa53;font-weight:800;margin:0 0 8px 12px}
+.contact button:disabled{opacity:.65;cursor:wait}
+.contact textarea{resize:vertical}
+.contact [role=status]{margin-bottom:0}
+.contact .actions a.play,.meet .actions a.play{background:#d6fa53;color:#123052}
+.contact input[hidden]{display:none}

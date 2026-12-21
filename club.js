@@ -17,6 +17,7 @@ function discover(t){
 }
 function drawState(t){return t.legacy?'History only':t.ready||t.tournamentId===335||savedDraws[t.tournamentId]?'Draw available':upNext(t)?'Draw pending':t.missing?'Draw unavailable':t.historical?'Historical listing':'Check draw'}
 function markOption(o,t){const label=drawState(t);o.classList.toggle('muted',label!=='Draw available');o.dataset.base??=o.text;o.text=o.dataset.base+(label==='Draw available'?'':'  ·  '+label)}
+function savedPoints(p){return +p.profileId===1000?{singlePoints:412.5,doublePoints:112.5,totalPoints:440.625,singleRanking:73,doubleRanking:192,wtnSinglePoints:23.8,rankingUpdate:'17 Dec 2026 · saved'}:null}
 let localIndex
 function buildIndex(){
  if(localIndex)return
@@ -31,8 +32,7 @@ function buildIndex(){
  const a=m.sides[i],b=m.sides[1-i]
  if(!a.name||!b.name||(!a.win&&!b.win)||/bye/i.test(a.note+b.note))continue
  const n=norm(a.name)
- if(n==="unnamed player")continue
- if(!localIndex.has(n))localIndex.set(n,{displayName:a.name,profileId:-(localIndex.size+1),local:true,rows:[]})
+ if(!localIndex.has(n))localIndex.set(n,{displayName:a.name,profileId:n==='chia eu chow'?1000:-(localIndex.size+1-Number(localIndex.has('chia eu chow'))),local:true,rows:[]})
  const stamp=Date.parse(m.time)||Date.parse(dateKey(t.endDate)),note=a.note||b.note
  const mid='saved-'+tid+'-'+div+'-'+m.number
  roundIndex[mid]=round.title.replace('Round of ','');divisionIndex[mid]=+div
@@ -73,5 +73,38 @@ document.addEventListener('click',e=>{
 
 function privacy(){
  showPage('info');bioBox.hidden=false;person=null
- bioBox.innerHTML='<div class=contact><a href="#/">Home</a><section class="box meet"><h2>Privacy</h2><p>Drawdesk displays public STA tennis records. Live searches send your query to STA. Saved player selections and display preferences stay in this browser.</p><p>Shared links can include player names, STA IDs and tournament selections. Check the link before sharing.</p><p>GitHub Pages hosts the draws. The Let’s play and Feedback forms open separately and save your submission in a private log for the Drawdesk owner. Only include contact details you want to share with the owner. There is no account sign-in or visitor analytics in Drawdesk.</p></section></div>'
+ bioBox.innerHTML='<div class=contact><a href="#/">Home</a><section class="box meet"><h2>Privacy</h2><p>Drawdesk displays public STA tennis records. Live searches send your query to STA. Saved player selections and display preferences stay in this browser.</p><p>Shared links can include player names, STA IDs and tournament selections. Check the link before sharing.</p><p>GitHub Pages hosts the draws. The Let’s play and Feedback forms save your submission in a private log for the Drawdesk owner. Only include contact details you want to share with the owner. There is no account sign-in or visitor analytics in Drawdesk.</p></section></div>'
+}
+
+function creator(){return '<section class="box meet"><div class=ce>CE</div><h2>Hi, I’m Chia Eu Chow.</h2><p>I’m an avid tournament enthusiast and play in STA events whenever time allows. My singles WTN is 23.8 (December 2026).</p><p>I built Drawdesk so we can spend less time looking for draws, match times and results, and more time on court.</p><div class=actions><a href="#/player/1000?name=Chia+Eu+Chow">My STA profile</a><a href="#/feedback">Send feedback</a><a class=play href="#/play">Play with me</a></div></section>'}
+async function info(kind){
+ showPage('info');bioBox.hidden=false;person=null
+ const renderPage=x=>bioBox.innerHTML='<div class=contact><a href="#/">Home</a>'+x+'</div>'
+ if(kind==='about'){renderPage(creator());return}
+ const play=kind==='play'
+ const field=(label,key,hint,req=false)=>'<label>'+label+'<input maxlength=125 name="'+key+'" placeholder="'+hint+'" '+(req?'required':'')+'></label>'
+ renderPage('<form class="box meet" method="post"><h2>'+(play?'Play with me':'Send feedback')+'</h2><p>'+(play?'Tell me when and where you’d like to hit. I’ll get in touch if our schedules line up.':'Found a result that looks off or have an idea for Drawdesk? Send me a note.')+'</p><input name=website hidden tabindex=-1 autocomplete=off>'+(play?field('Name','name','Your name',true)+field('Email or WhatsApp','contact','How can I reach you?',true)+field('Preferred courts (optional)','courts','e.g. Kallang')+field('Availability (optional)','availability','e.g. Saturday mornings')+field('WTN or playing level (optional)','level','Singles or doubles level'):'<label>Topic<select name=topic><option>Suggestion</option><option>Incorrect result</option><option>Bug</option><option>Other</option></select></label>'+field('Email (optional)','contact','For a reply'))+'<label>Message<textarea name=message rows=5 maxlength=1600 required></textarea></label><p>Your message goes to my private Drawdesk inbox. <a href="#/privacy">Privacy</a></p><button type=submit>'+(play?'Send invitation':'Send feedback')+'</button><p role=status></p></form>')
+ const form=bioBox.querySelector('form'),requestId=crypto.randomUUID()
+ const endpoint='https://drawdesk-inbox.genuinepatio.chatgpt.site'
+ const contact=form.elements.namedItem('contact')
+ if(!play)contact.type='email'
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const button=form.querySelector('button'),status=form.querySelector('[role=status]')
+  if(button.disabled)return
+  const data=Object.fromEntries(new FormData(form))
+  if(!data.message.trim()||play&&(!data.name.trim()||!data.contact.trim())){
+   status.textContent='Please complete the required fields.';return
+  }
+  button.disabled=true;status.textContent='Saving…'
+  try{
+   const response=await fetch(endpoint+'/api/submit',{method:'POST',credentials:'omit',headers:{'Content-Type':'application/json'},body:JSON.stringify({...data,kind:play?'Play':'Feedback',id:requestId}),signal:AbortSignal.timeout(15000)})
+   if(response.status===400){status.textContent='Please check the required fields and enter a valid email or WhatsApp number.';return}
+   if(response.status===429){status.textContent='Please wait a minute and try again.';return}
+   if(!response.ok||!(await response.json()).saved)throw Error()
+   form.innerHTML='<h2>Thank you!</h2><p>Your '+(play?'invitation':'feedback')+' was saved in my private Drawdesk inbox.</p><a href="#/">Back to Drawdesk</a>'
+  }catch{
+   status.innerHTML='Could not confirm your submission. Retry here or <a rel="noreferrer" href="'+endpoint+'/'+kind+'">open the separate form</a>.'
+  }finally{button.disabled=false}
+ }
 }

@@ -40,7 +40,7 @@ async function identify(name,id){
  if(!name||name.length>150||!Number.isSafeInteger(id)||id<1)throw Error()
  let people=await searchNames(name)
  if(!people.some(p=>+p.profileId===id))people=await searchNames(name.split(/\s+/).sort((a,b)=>b.length-a.length)[0])
- const found=people.find(p=>+p.profileId===id)
+ const found=people.find(p=>+p.profileId===id)||offlineNames(name).find(p=>p.profileId===id)
  if(!found)throw Error()
  return found
 }
@@ -51,6 +51,7 @@ async function restoreAddress(){
  const [,kind,key,division]=path.split('/')
  resetFilter();stack=[];opponentProfile=null
  try{
+ if(['about','play','feedback'].includes(kind)){info(kind);return}
  if(kind==='privacy'){privacy();return}
  if(!kind){goHome();return}
  showPage('bio');bioBox.innerHTML='<div class="box pad">Opening shared view…</div>'

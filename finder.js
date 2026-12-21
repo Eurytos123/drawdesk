@@ -6,7 +6,7 @@ const paramsFor=p=>({profileId:String(p.profileId),token:p.token})
 const pointsText=n=>n==null?'—':Number(n).toLocaleString('en-SG',{maximumFractionDigits:3})
 function rankings(p){
  let key=p.profileId
- if(!rankingCache.has(key))rankingCache.set(key,(p.local?Promise.resolve(null):playerData('GetPlayerDetails',paramsFor(p))).catch(()=>{rankingCache.delete(key);return null}))
+ if(!rankingCache.has(key))rankingCache.set(key,(p.local?Promise.resolve(null):playerData('GetPlayerDetails',paramsFor(p))).then(d=>d||savedPoints(p)).catch(()=>{rankingCache.delete(key);return savedPoints(p)}))
  return rankingCache.get(key)
 }
 function dismiss(){

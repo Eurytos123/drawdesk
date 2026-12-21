@@ -42,7 +42,7 @@ function home(){
  let focus=ongoing[0]||open[0]||up[0]||past[0]
  const card=t=>'<button class="fixture '+(drawState(t)==='Draw available'?'':'pending')+'" data-tour="'+t.tournamentId+'"><span class=dateTile>'+shortDate(t.startDate).split(' ').join('<br>')+'</span><span><small>'+'<em class="'+category(t)+'">'+esc(category(t))+'</em>'+' · '+t.startDate.slice(-4)+'</small><b>'+esc(t.tournamentName)+'</b><small>'+esc(t.venue||'Venue pending')+' · '+drawState(t)+'</small></span></button>'
  const block=(title,items)=>'<section class="box schedule"><h2>'+title+'</h2>'+(items.length?items.map(card).join(''):'<p>No tournaments listed right now.</p>')+'</section>'
- homeBox.innerHTML='<section class="hero">'+document.querySelector('.banner .court').outerHTML.replaceAll('fade','homeFade').replaceAll('ball','homeBall').replaceAll('blur','homeBlur')+'<div><span class=tag>'+(isLive(focus)?'ONGOING':isOpen(focus)?'REGISTRATION OPEN':upNext(focus)?'UP NEXT':'RECENT RESULT')+'</span><h1>'+esc(focus.tournamentName)+'</h1><p>'+shortDate(focus.startDate)+' – '+shortDate(focus.endDate)+' '+focus.endDate.slice(-4)+' · '+esc(focus.venue||'Venue pending')+'</p>'+(isOpen(focus)?'<p>Entry deadline '+shortDate(focus.deadline)+'</p>':'')+'<button data-tour="'+focus.tournamentId+'">View tournament</button></div></section><div id=personal></div><div class=homeGrid><div>'+(ongoing.length?block('Ongoing',ongoing):'')+block('Registration open',open)+block('Recent results',past.slice(0,4))+'</div><div>'+block('Upcoming',up.slice(0,4))+'<section class="box meet"><h2>Get in touch</h2><p>Invite the creator of Drawdesk for a hit or share a suggestion.</p><div class="actions"><a class="play" href="https://drawdesk-inbox.genuinepatio.chatgpt.site/play" rel="noreferrer">Let’s play</a><a href="https://drawdesk-inbox.genuinepatio.chatgpt.site/feedback" rel="noreferrer">Feedback</a></div></section></div></div>'
+ homeBox.innerHTML='<section class="hero">'+document.querySelector('.banner .court').outerHTML.replaceAll('fade','homeFade').replaceAll('ball','homeBall').replaceAll('blur','homeBlur')+'<div><span class=tag>'+(isLive(focus)?'ONGOING':isOpen(focus)?'REGISTRATION OPEN':upNext(focus)?'UP NEXT':'RECENT RESULT')+'</span><h1>'+esc(focus.tournamentName)+'</h1><p>'+shortDate(focus.startDate)+' – '+shortDate(focus.endDate)+' '+focus.endDate.slice(-4)+' · '+esc(focus.venue||'Venue pending')+'</p>'+(isOpen(focus)?'<p>Entry deadline '+shortDate(focus.deadline)+'</p>':'')+'<button data-tour="'+focus.tournamentId+'">View tournament</button></div></section><div id=personal></div><div class=homeGrid><div>'+(ongoing.length?block('Ongoing',ongoing):'')+block('Registration open',open)+block('Recent results',past.slice(0,4))+'</div><div>'+block('Upcoming',up.slice(0,4))+creator()+'</div></div>'
  if(myself){
  let target=$('personal')
  target.innerHTML='<p>Checking entries for '+esc(myself.displayName)+'…</p>'
@@ -107,7 +107,7 @@ function roundView(){
  if(hot)box.scrollTop=hot.getBoundingClientRect().top-box.getBoundingClientRect().top-12
 }
 compact.onchange=()=>{if(page==='events'&&rounds().length&&!matches)render()}
-function personLink(n){if(n==='Unnamed player')return esc(n);return '<button class=personLink data-person="'+esc(n)+'">'+esc(n)+'</button>'}
+function personLink(n){return '<button class=personLink data-person="'+esc(n)+'">'+esc(n)+'</button>'}
 function nameLinks(n){return n.split(' / ').map(personLink).join(' / ')}
 function saveMine(p){
  try{
